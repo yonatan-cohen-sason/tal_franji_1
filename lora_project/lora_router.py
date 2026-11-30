@@ -8,6 +8,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 users = {}
 users_lock = threading.Lock()
+users_fields = ["key_id", "key_b64", "nick", "name", "phone", "delay_secs", "is_local"]
+
 
 class RouterHandler(BaseHTTPRequestHandler):
 
@@ -16,7 +18,7 @@ class RouterHandler(BaseHTTPRequestHandler):
             response = {"status": "OK"}
         elif self.path == "/users":
             with users_lock:
-                response = {"status": "OK", "users" : list(users.values())}
+                response = {"status": "OK", "users" : [user_to_json(i) for i in users.values()]}
         else:
             response = {"status": "error"}
 
@@ -46,6 +48,13 @@ class RouterHandler(BaseHTTPRequestHandler):
         self.send_header("Content-type", "application/json")
         self.end_headers()
         self.wfile.write(response_data.encode("utf-8"))
+
+
+def user_to_json(user):
+    fixed = {}
+    for field in users_fields:
+        fixed[field] = user[field]
+    return fixed
 
 
 def build_key_publish(key_b64):
