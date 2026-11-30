@@ -9,6 +9,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 users = {}
 users_lock = threading.Lock()
 users_fields = ["key_id", "key_b64", "nick", "name", "phone", "delay_secs", "is_local"]
+USERS_FILE = "users.json"
+
 
 
 class RouterHandler(BaseHTTPRequestHandler):
@@ -56,6 +58,10 @@ def user_to_json(user):
         fixed[field] = user[field]
     return fixed
 
+def save_users():
+    with open(USERS_FILE, "w") as f:
+        json.dump(list(users.values()), f)
+
 
 def build_key_publish(key_b64):
     key_bytes = base64.b64decode(key_b64)
@@ -86,6 +92,7 @@ def handle_alive(request):
         user["nick"] = request.get("nick", "") 
         user["name"] = request.get("name", "")
         user["phone"] = request.get("phone", "")
+        save_users()
     return {"status": "OK", "messages": []}
 
 
@@ -139,6 +146,7 @@ def handle_radio_packet(packet):
             "delay_secs": delay_secs,
         }
         print(f"radio: learned user {key_id:08x}, delay {delay_secs}s, now {len(users)} users")
+        save_users()
 
 
 
@@ -158,6 +166,7 @@ def radio_loop():
                 with users_lock:
                     user["publish_count"] += 1
                     user["last_published"] = int(now)
+                    save_users()
                 print(f"radio: sent key-publish for {user['key_id']:08x} (time #{user['publish_count']})")
             packet = modem.read_bytes()
             if packet:
