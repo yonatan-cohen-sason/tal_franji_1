@@ -149,6 +149,15 @@ def handle_radio_packet(packet):
         save_users()
 
 
+def load_users():
+    try:
+        with open(USERS_FILE) as f:
+            saved = json.load(f)
+            for user in saved:
+                    users[user["key_id"]] = user
+    except FileNotFoundError:
+        pass
+
 
 
 def radio_loop():
@@ -175,6 +184,7 @@ def radio_loop():
                 time.sleep(1)
 
 def main():
+    load_users()
     radio_thread = threading.Thread(target = radio_loop, daemon = True )
     radio_thread.start()
     server_address = ("", 8080)  
