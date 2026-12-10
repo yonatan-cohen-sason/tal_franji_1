@@ -11,13 +11,16 @@ users_lock = threading.Lock()
 users_fields = ["key_id", "key_b64", "nick", "name", "phone", "delay_secs", "is_local"]
 USERS_FILE = "users.json"
 
+counters = {"new_local_users": 0,"key_publish": 0,"new_packets": 0,"ignores_packet": 0,"new_radio_users": 0,}
 
 
 class RouterHandler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if self.path == "/status":
-            response = {"status": "OK"}
+            response = counters.copy()
+            response["status"] = "OK"
+
         elif self.path == "/users":
             with users_lock:
                 response = {"status": "OK", "users" : [user_to_json(i) for i in users.values()]}
@@ -87,6 +90,7 @@ def handle_alive(request):
                 "publish_count": 0,
                 "last_published": 0,
             }
+            counters["new_local_users"] +=1
             print(f"new user {key_id:08x}")
         user = users[key_id]
         user["nick"] = request.get("nick", "") 
@@ -126,7 +130,9 @@ def choose_user_to_publish(now, last_send):
 def handle_radio_packet(packet):
     if len(packet) != 134 or packet[0] != 0xAE or packet[1] != 1:
         print("radio: ignoring packet", packet[:6].hex())
+        counters["ignores_packet"] +=1
         return
+    
     ae, kind, utime, key_bytes = struct.unpack("!BBI128s", packet)
 
     key_id = struct.unpack("!I", key_bytes[:4])[0]
@@ -136,6 +142,9 @@ def handle_radio_packet(packet):
     with users_lock:
         if key_id in users and users[key_id]["is_local"]:
             return
+        elif key_id not in users:
+            counters["new_radio_users"] += 1
+            
         users[key_id] = {
             "key_id": key_id,
             "key_b64": key_b64,
@@ -154,7 +163,7 @@ def load_users():
         with open(USERS_FILE) as f:
             saved = json.load(f)
             for user in saved:
-                    users[user["key_id"]] = user
+                users[user["key_id"]] = user
             print("found saved users")
     except FileNotFoundError:
         print("could not find saved users, starting empty")
@@ -177,9 +186,11 @@ def radio_loop():
                     user["publish_count"] += 1
                     user["last_published"] = int(now)
                     save_users()
+                counters["key_publish"] +=1
                 print(f"radio: sent key-publish for {user['key_id']:08x} (time #{user['publish_count']})")
             packet = modem.read_bytes()
             if packet:
+                counters["new_packets"] +=1
                 handle_radio_packet(packet)
             else:
                 time.sleep(1)
