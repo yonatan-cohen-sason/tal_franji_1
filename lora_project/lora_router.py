@@ -155,8 +155,9 @@ def load_users():
             saved = json.load(f)
             for user in saved:
                     users[user["key_id"]] = user
+            print("found saved users")
     except FileNotFoundError:
-        pass
+        print("could not find saved users, starting empty")
 
 
 
