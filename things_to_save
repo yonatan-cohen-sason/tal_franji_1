@@ -2,3 +2,11 @@
 
 יש לי משימה חדשה בdocs תחת תאריך 30 ל11 2026, אני צריך שתעבור על כל הגיט וכל הקובץ docs והקישורים בו ואז נתחיל לעבוד על המשימה החדשה יחד. תפצל את המשימה למה צריך לעשות ומה עשיתי ומה עוד לא.
 מה שאני מדבר עליו זה רק הפרוייקט של הנתב.
+
+getting to pyrun in cmd:
+cd C:\Users\yonat\Desktop\projects\year_2\coding\tal_franji_1\python learning\14-december-26
+py pyrun.py ...
+
+running program:
+cd...
+py program.py
