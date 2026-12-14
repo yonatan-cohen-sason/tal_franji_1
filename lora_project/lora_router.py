@@ -45,6 +45,8 @@ class RouterHandler(BaseHTTPRequestHandler):
             response = {"status": "error", "error": "Invalid JSON"}
         elif self.path == "/alive":
             response = handle_alive(request)
+        elif self.path == "/plain":
+            response = handle_plain(request)
         else:
             response = {"status": "error"}
 
@@ -99,6 +101,13 @@ def handle_alive(request):
         save_users()
     return {"status": "OK", "messages": []}
 
+
+def handle_plain(request):
+    plain2_b64 = request["plain2_b64"]
+    key_bytes = base64.b64decode(plain2_b64, validate=True)
+    sender = request["sender"]
+    to = request["to"]
+    return {"status": "OK", "key_bytes": key_bytes , "sender" : sender , "to": to,}
 
 def choose_user_to_publish(now, last_send):
     with users_lock:
