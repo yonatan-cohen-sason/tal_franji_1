@@ -17,6 +17,12 @@ def send_alive(user):
     if r.json()["status"] != "OK":
         print(f"alive {user['nick']} FAILED: {r.json()}")
 
+def send_plain(sender,to,when):
+    plain2_b64 = base64.b64encode(key.public_bytes()).decode("utf-8")
+    r = requests.post(ROUTER_URL + "/plain" ,  json={"plain2_b64": plain2_b64, "sender": sender, "to": to})
+    if r.json()["status"] != "OK":
+        print(f"plain {user['nick']} FAILED: {r.json()}")
+
 
 def print_users():
     r = requests.get(ROUTER_URL + "/users")

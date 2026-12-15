@@ -104,16 +104,19 @@ def handle_alive(request):
 
 def handle_plain(request):
     try:
+        utime = request.get("utime",int(time.time()))
         plain2_b64 = request["plain2_b64"]
         plain2 = base64.b64decode(plain2_b64, validate=True)
         sender = request["sender"]
         to = request["to"]
         if len(plain2) < 3 or len(plain2) > 128:
-            return {"status": "error", "error": "Invalid key_b64"}
+            return {"status": "error", "error": "Invalid plain2_b64"}
+        packet = struct.pack("!BBIII",0xAE , 5 , utime, sender, to)+ plain2
+        print(packet.hex())
         return {"status": "OK"}
-    except (KeyError, TypeError, ValueError):
-        return {"status": "error", "error": "Invalid key_b64"}
-
+    except (KeyError, TypeError, ValueError,struct.error):
+        return {"status": "error", "error": "Invalid plain2_b64"}
+  
 def choose_user_to_publish(now, last_send):
     with users_lock:
         local_users = []
