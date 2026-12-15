@@ -103,11 +103,16 @@ def handle_alive(request):
 
 
 def handle_plain(request):
-    plain2_b64 = request["plain2_b64"]
-    key_bytes = base64.b64decode(plain2_b64, validate=True)
-    sender = request["sender"]
-    to = request["to"]
-    return {"status": "OK", "key_bytes": key_bytes , "sender" : sender , "to": to,}
+    try:
+        plain2_b64 = request["plain2_b64"]
+        plain2 = base64.b64decode(plain2_b64, validate=True)
+        sender = request["sender"]
+        to = request["to"]
+        if len(plain2) < 3 or len(plain2) > 128:
+            return {"status": "error", "error": "Invalid key_b64"}
+        return {"status": "OK"}
+    except (KeyError, TypeError, ValueError):
+        return {"status": "error", "error": "Invalid key_b64"}
 
 def choose_user_to_publish(now, last_send):
     with users_lock:
