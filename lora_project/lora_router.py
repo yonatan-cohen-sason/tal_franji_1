@@ -12,7 +12,7 @@ users_lock = threading.Lock()
 users_fields = ["key_id", "key_b64", "nick", "name", "phone", "delay_secs", "is_local"]
 USERS_FILE = "users.json"
 
-counters = {"new_local_users": 0,"key_publish": 0,"new_packets": 0,"ignores_packet": 0,"new_radio_users": 0, "plain_sent":0, "polain_got":0,}
+counters = {"new_local_users": 0,"key_publish": 0,"new_packets": 0,"ignores_packet": 0,"new_radio_users": 0, "plain_sent":0, "plain_received":0,}
 
 plain_queue = Queue()
 
@@ -181,9 +181,14 @@ def handle_plain_packet(packet):
         print("radio: ignoring packet", packet[:6].hex())
         counters["ignores_packet"] +=1
         return
-    ae, kind, utime, sender,to = struct.unpack("!BBIII", packet)
-    print(f"radio: got plain packet from {sender} to {to}")
-    counters["polain_got"] +=1
+    ae, kind, utime, sender, to = struct.unpack("!BBIII", packet[:14])
+    plain2 = packet[14:]
+    seq, ack_seq, text_len = struct.unpack("BBB", plain2[:3])
+    text_bytes = plain2[3:3 + text_len]
+    text = text_bytes.decode("utf-8", errors="replace")
+
+    print(f"radio: got plain packet from {sender} to {to}: {text}")
+    counters["plain_received"] +=1
     
 
 def handle_radio_packet(packet):
