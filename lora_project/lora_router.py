@@ -5,14 +5,14 @@ from loramodem import LoRaModem
 import threading
 import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from Queue import queue
+import Queue from queue
 
 users = {}
 users_lock = threading.Lock()
 users_fields = ["key_id", "key_b64", "nick", "name", "phone", "delay_secs", "is_local"]
 USERS_FILE = "users.json"
 
-counters = {"new_local_users": 0,"key_publish": 0,"new_packets": 0,"ignores_packet": 0,"new_radio_users": 0,}
+counters = {"new_local_users": 0,"key_publish": 0,"new_packets": 0,"ignores_packet": 0,"new_radio_users": 0, "plain_sent":0,}
 
 plain_queue = Queue()
 
@@ -217,6 +217,7 @@ def radio_loop():
 
             if not plain_queue.empty():
                 modem.write_bytes(plain_queue.get())
+                counters["plain_sent"] +=1
 
 def main():
     load_users()

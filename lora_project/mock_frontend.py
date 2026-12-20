@@ -48,11 +48,14 @@ def main():
         for user in my_users:
             send_alive(user)
         print_users()
-        for user1 in my_users:
-            for user2 in my_users:
-                if user1 != user2:
-                    send_plain(user1["key_id"],user2["key_id"],"hello")
+        try:
+            user = my_users[0]
+            for user1 in my_users:
+                if user != user1:
+                    send_plain(user["key_id"],user1["key_id"],"hello")
                     time.sleep(1)
+        except (IndexError):
+            pass
         time.sleep(5)
 
 
