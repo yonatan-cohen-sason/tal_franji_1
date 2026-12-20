@@ -12,7 +12,7 @@ users_lock = threading.Lock()
 users_fields = ["key_id", "key_b64", "nick", "name", "phone", "delay_secs", "is_local"]
 USERS_FILE = "users.json"
 
-counters = {"new_local_users": 0,"key_publish": 0,"new_packets": 0,"ignores_packet": 0,"new_radio_users": 0, "plain_sent":0,}
+counters = {"new_local_users": 0,"key_publish": 0,"new_packets": 0,"ignores_packet": 0,"new_radio_users": 0, "plain_sent":0, "polain_got":0,}
 
 plain_queue = Queue()
 
@@ -146,19 +146,18 @@ def choose_user_to_publish(now, last_send):
         return min(candidates, key=lambda u: u["last_published"])
 
 
-
-def handle_radio_packet(packet):
+def handle_key_publish(packet):
     if len(packet) != 134 or packet[0] != 0xAE or packet[1] != 1:
         print("radio: ignoring packet", packet[:6].hex())
         counters["ignores_packet"] +=1
         return
-    
+
     ae, kind, utime, key_bytes = struct.unpack("!BBI128s", packet)
 
     key_id = struct.unpack("!I", key_bytes[:4])[0]
     key_b64 = base64.b64encode(key_bytes).decode("utf-8")
 
-    delay_secs = int(time.time()) - utime
+    delay_secs = int(time.time())-utime
     with users_lock:
         if key_id in users and users[key_id]["is_local"]:
             return
@@ -176,6 +175,26 @@ def handle_radio_packet(packet):
         }
         print(f"radio: learned user {key_id:08x}, delay {delay_secs}s, now {len(users)} users")
         save_users()
+
+def handle_plain_packet(packet):
+    if len(packet) > 142 or len(packet) < 17:
+        print("radio: ignoring packet", packet[:6].hex())
+        counters["ignores_packet"] +=1
+        return
+    ae, kind, utime, sender,to = struct.unpack("!BBIII", packet)
+    print(f"radio: got plain packet from {sender} to {to}")
+    counters["polain_got"] +=1
+    
+
+def handle_radio_packet(packet):
+    if len(packet) <2 or packet[0] != 0xAE or (packet[1] != 1 and packet[1] !=5):
+        print("radio: ignoring packet", packet[:6].hex())
+        counters["ignores_packet"] +=1
+        return
+    elif packet[1] ==1:
+        handle_key_publish(packet)
+    elif packet[1] ==5:
+        handle_plain_packet(packet)
 
 
 def load_users():
