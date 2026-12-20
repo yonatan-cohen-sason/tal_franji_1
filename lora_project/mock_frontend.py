@@ -25,6 +25,10 @@ def send_alive(user):
     r = requests.post(ROUTER_URL + "/alive" ,  json=data)
     if r.json()["status"] != "OK":
         print(f"alive {user['nick']} FAILED: {r.json()}")
+        return
+    messages = r.json()["messages"]
+    if messages:
+        print(f"{user['nick']} got {len(messages)} messages: {messages}")
 
 def send_plain(sender, to, text):
     text_bytes = text.encode("utf-8")
