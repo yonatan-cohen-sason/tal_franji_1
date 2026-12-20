@@ -2,6 +2,7 @@ import base64
 import struct
 import time
 from loramodem import LoRaModem
+from pubkey import RSA1024
 import threading
 import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -11,7 +12,6 @@ users = {}
 users_lock = threading.Lock()
 users_fields = ["key_id", "key_b64", "nick", "name", "phone", "delay_secs", "is_local"]
 USERS_FILE = "users.json"
-mail = {}
 mail = {}
 mail_lock = threading.Lock()
 MAX_MAIL = 10
@@ -86,12 +86,31 @@ def handle_alive(request):
     if len(key_bytes) != 128:
         return {"status": "error", "error": "Invalid key_b64"}
 
+    details = None
+    if "details_b64" in request:
+        try:
+            signed_bytes = base64.b64decode(request["details_b64"], validate=True)
+            details_bytes = RSA1024.from_public_bytes(key_bytes).encrypt(signed_bytes)
+            text_len = details_bytes[0]
+            if text_len != len(details_bytes) - 1:
+                return {"status": "error", "error": "Invalid details_b64"}
+            text = details_bytes[1:1 + text_len].decode("utf-8")
+        except (TypeError, ValueError, IndexError):
+            return {"status": "error", "error": "Invalid details_b64"}
+        parts = text.split(":")
+        while len(parts) < 3:
+            parts.append("")
+        details = parts
+
     key_id = struct.unpack("!I", key_bytes[:4])[0]
     with users_lock:
         if key_id not in users:
             users[key_id] = {
                 "key_id": key_id,
                 "key_b64": key_b64,
+                "nick": "",
+                "name": "",
+                "phone": "",
                 "is_local": True,
                 "delay_secs": 0,
                 "publish_count": 0,
@@ -100,9 +119,10 @@ def handle_alive(request):
             counters["new_local_users"] +=1
             print(f"new user {key_id:08x}")
         user = users[key_id]
-        user["nick"] = request.get("nick", "") 
-        user["name"] = request.get("name", "")
-        user["phone"] = request.get("phone", "")
+        if details is not None:
+            user["nick"] = details[0]
+            user["name"] = details[1]
+            user["phone"] = details[2]
         save_users()
     with mail_lock:
         messages = list(mail.get(key_id, []))

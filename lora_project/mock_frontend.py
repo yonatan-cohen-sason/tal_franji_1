@@ -12,11 +12,17 @@ def make_user(nick, name, phone):
     key_b64 = base64.b64encode(key.public_bytes()).decode("utf-8")
     key_bytes = key.public_bytes()
     key_id = struct.unpack("!I", key_bytes[:4])[0]
-    return {"key_b64": key_b64, "nick": nick, "name": name, "phone": phone , "key_id": key_id}
+    return {"key": key, "key_b64": key_b64, "nick": nick, "name": name, "phone": phone , "key_id": key_id}
 
 
 def send_alive(user):
-    r = requests.post(ROUTER_URL + "/alive" ,  json=user)
+    details_str = f"{user['nick']}:{user['name']}:{user['phone']}"
+    details_bytes = details_str.encode("utf-8")
+    details = bytes([len(details_bytes)]) + details_bytes
+    details_signed = user["key"].decrypt(details)
+    details_b64 = base64.b64encode(details_signed).decode("utf-8")
+    data = {"key_b64": user["key_b64"], "details_b64": details_b64}
+    r = requests.post(ROUTER_URL + "/alive" ,  json=data)
     if r.json()["status"] != "OK":
         print(f"alive {user['nick']} FAILED: {r.json()}")
 
