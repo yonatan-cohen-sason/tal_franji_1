@@ -5,7 +5,7 @@ from loramodem import LoRaModem
 import threading
 import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-import Queue from queue
+from queue import Queue
 
 users = {}
 users_lock = threading.Lock()
