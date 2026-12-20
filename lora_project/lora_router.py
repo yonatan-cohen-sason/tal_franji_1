@@ -11,7 +11,10 @@ users = {}
 users_lock = threading.Lock()
 users_fields = ["key_id", "key_b64", "nick", "name", "phone", "delay_secs", "is_local"]
 USERS_FILE = "users.json"
-
+mail = {}
+mail = {}
+mail_lock = threading.Lock()
+MAX_MAIL = 10
 counters = {"new_local_users": 0,"key_publish": 0,"new_packets": 0,"ignores_packet": 0,"new_radio_users": 0, "plain_sent":0, "plain_received":0,}
 
 plain_queue = Queue()
@@ -101,7 +104,29 @@ def handle_alive(request):
         user["name"] = request.get("name", "")
         user["phone"] = request.get("phone", "")
         save_users()
-    return {"status": "OK", "messages": []}
+    with mail_lock:
+        messages = list(mail.get(key_id, []))
+    return {"status": "OK", "messages": messages}
+
+
+def add_to_mail(utime, sender, to, plain2):
+    message = {
+        "utime": utime,
+        "sender": sender,
+        "to": to,
+        "plain2_b64": base64.b64encode(plain2).decode("utf-8"),
+    }
+    with mail_lock:
+        box = mail.setdefault(to, [])
+        box.append(message)
+        if len(box) > MAX_MAIL:
+            box.pop(0)
+
+
+def is_local_user(key_id):
+    with users_lock:
+        user = users.get(key_id)
+        return user is not None and user["is_local"]
 
 
 def handle_plain(request):
@@ -116,6 +141,8 @@ def handle_plain(request):
         packet = struct.pack("!BBIII",0xAE , 5 , utime, sender, to)+ plain2
         print(packet.hex())
         plain_queue.put(packet)
+        if is_local_user(to):
+            add_to_mail(utime, sender, to, plain2)
         return {"status": "OK"}
     except (KeyError, TypeError, ValueError,struct.error):
         return {"status": "error", "error": "Invalid plain2_b64"}
@@ -189,6 +216,8 @@ def handle_plain_packet(packet):
 
     print(f"radio: got plain packet from {sender} to {to}: {text}")
     counters["plain_received"] +=1
+    if is_local_user(to):
+        add_to_mail(utime, sender, to, plain2)
     
 
 def handle_radio_packet(packet):
