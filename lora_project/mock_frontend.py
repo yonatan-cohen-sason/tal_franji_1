@@ -2,6 +2,7 @@ import time
 import base64
 import requests
 from pubkey import RSA1024
+import struct
 
 ROUTER_URL = "http://localhost:8080"
 
@@ -9,7 +10,9 @@ ROUTER_URL = "http://localhost:8080"
 def make_user(nick, name, phone):
     key = RSA1024.generate()
     key_b64 = base64.b64encode(key.public_bytes()).decode("utf-8")
-    return {"key_b64": key_b64, "nick": nick, "name": name, "phone": phone}
+    key_bytes = key.public_bytes()
+    key_id = struct.unpack("!I", key_bytes[:4])[0]
+    return {"key_b64": key_b64, "nick": nick, "name": name, "phone": phone , "key_id": key_id}
 
 
 def send_alive(user):
@@ -17,12 +20,14 @@ def send_alive(user):
     if r.json()["status"] != "OK":
         print(f"alive {user['nick']} FAILED: {r.json()}")
 
-def send_plain(sender,to,when):
-    plain2_b64 = base64.b64encode(key.public_bytes()).decode("utf-8")
-    r = requests.post(ROUTER_URL + "/plain" ,  json={"plain2_b64": plain2_b64, "sender": sender, "to": to})
+def send_plain(sender, to, text):
+    text_bytes = text.encode("utf-8")
+    header = struct.pack("BBB", 1, 0, len(text_bytes))
+    plain2 = header+text_bytes
+    plain2_b64 = base64.b64encode(plain2).decode("utf-8")
+    r = requests.post(ROUTER_URL + "/plain",json={"plain2_b64": plain2_b64, "sender": sender, "to": to})
     if r.json()["status"] != "OK":
-        print(f"plain {user['nick']} FAILED: {r.json()}")
-
+        print(f"plain from {sender} FAILED: {r.json()}")
 
 def print_users():
     r = requests.get(ROUTER_URL + "/users")
@@ -43,6 +48,11 @@ def main():
         for user in my_users:
             send_alive(user)
         print_users()
+        for user1 in my_users:
+            for user2 in my_users:
+                if user1 != user2:
+                    send_plain(user1["key_id"],user2["key_id"],"hello")
+                    time.sleep(1)
         time.sleep(5)
 
 

@@ -5,6 +5,7 @@ from loramodem import LoRaModem
 import threading
 import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from Queue import queue
 
 users = {}
 users_lock = threading.Lock()
@@ -13,6 +14,7 @@ USERS_FILE = "users.json"
 
 counters = {"new_local_users": 0,"key_publish": 0,"new_packets": 0,"ignores_packet": 0,"new_radio_users": 0,}
 
+plain_queue = Queue()
 
 class RouterHandler(BaseHTTPRequestHandler):
 
@@ -113,6 +115,7 @@ def handle_plain(request):
             return {"status": "error", "error": "Invalid plain2_b64"}
         packet = struct.pack("!BBIII",0xAE , 5 , utime, sender, to)+ plain2
         print(packet.hex())
+        plain_queue.put(packet)
         return {"status": "OK"}
     except (KeyError, TypeError, ValueError,struct.error):
         return {"status": "error", "error": "Invalid plain2_b64"}
@@ -211,6 +214,9 @@ def radio_loop():
                 handle_radio_packet(packet)
             else:
                 time.sleep(1)
+
+            if not plain_queue.empty():
+                modem.write_bytes(plain_queue.get())
 
 def main():
     load_users()
