@@ -15,9 +15,8 @@ USERS_FILE = "users.json"
 mail = {}
 mail_lock = threading.Lock()
 MAX_MAIL = 10
-counters = {"new_local_users": 0,"key_publish": 0,"new_packets": 0,"ignores_packet": 0,"new_radio_users": 0, "plain_sent":0, "plain_received":0,}
-
-plain_queue = Queue()
+counters = {"new_local_users": 0,"key_publish": 0,"new_packets": 0,"ignores_packet": 0,"new_radio_users": 0, "plain_sent":0, "plain_received":0, "txt_got" : 0,}
+messages_queue = Queue()
 
 class RouterHandler(BaseHTTPRequestHandler):
 
@@ -72,12 +71,13 @@ def handle_txt(request):
         to = request["to"]
         if len(text2) != 142:
             return {"status": "error", "error": "Invalid plain2_b64"}
-        packet = struct.pack("!BBIII128s",0xAE , 5 , utime, sender, to)+ text2
+        packet = struct.pack("!BBIII128s",0xAE ,3 , utime, sender, to)+ text2
         print(packet.hex())
-    #     plain_queue.put(packet)
-    #     if is_local_user(to):
-    #         add_to_mail(utime, sender, to, plain2)
-    #     return {"status": "OK"}
+        messages_queue.put(packet)
+        counters["txt_got"] +=1
+        if is_local_user(to):
+            add_to_mail(utime, sender, to, text2)
+            return {"status": "OK"}
     except (KeyError, TypeError, ValueError,struct.error):
         return {"status": "error", "error": "Invalid plain2_b64"}
 
@@ -179,7 +179,7 @@ def handle_plain(request):
             return {"status": "error", "error": "Invalid plain2_b64"}
         packet = struct.pack("!BBIII",0xAE , 5 , utime, sender, to)+ plain2
         print(packet.hex())
-        plain_queue.put(packet)
+        messages_queue.put(packet)
         if is_local_user(to):
             add_to_mail(utime, sender, to, plain2)
         return {"status": "OK"}
@@ -307,8 +307,8 @@ def radio_loop():
             else:
                 time.sleep(1)
 
-            if not plain_queue.empty():
-                modem.write_bytes(plain_queue.get())
+            if not messages_queue.empty():
+                modem.write_bytes(messages_queue.get())
                 counters["plain_sent"] +=1
 
 def main():
