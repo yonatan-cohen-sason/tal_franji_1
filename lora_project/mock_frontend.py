@@ -39,6 +39,18 @@ def send_plain(sender, to, text):
     if r.json()["status"] != "OK":
         print(f"plain from {sender} FAILED: {r.json()}")
 
+def send_txt(sender,to,text,key_bytes):
+    text_bytes = text.encode("utf-8")
+    encrypt_text = RSA1024.from_public_bytes(key_bytes).encrypt(text_bytes)
+
+
+    header = struct.pack("BBB", 1, 0, len(encrypt_text))
+    crypt2 = header+encrypt_text
+    crypt2_b64 = base64.b64encode(crypt2).decode("utf-8")
+    r = requests.post(ROUTER_URL + "/plain",json={"crypt2_b64": crypt2_b64, "sender": sender, "to": to})
+    if r.json()["status"] != "OK":
+        print(f"plain from {sender} FAILED: {r.json()}")
+
 def print_users():
     r = requests.get(ROUTER_URL + "/users")
     users = r.json()["users"]
