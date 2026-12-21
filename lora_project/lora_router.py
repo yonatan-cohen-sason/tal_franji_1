@@ -52,7 +52,7 @@ class RouterHandler(BaseHTTPRequestHandler):
         elif self.path == "/plain":
             response = handle_plain(request)
         elif self.path == "/text":
-            responsae = handle_txt(request)
+            response = handle_txt(request)
         else:
             response = {"status": "error"}
 
@@ -65,21 +65,21 @@ class RouterHandler(BaseHTTPRequestHandler):
 def handle_txt(request):
     try:
         utime = request.get("utime",int(time.time()))
-        text2_b64 = request["text2_b64"]
-        text2 = base64.b64decode(text2_b64, validate=True)
+        crypt2_b64 = request["crypt2_b64"]
+        crypt2 = base64.b64decode(crypt2_b64, validate=True)
         sender = request["sender"]
         to = request["to"]
-        if len(text2) != 142:
-            return {"status": "error", "error": "Invalid plain2_b64"}
-        packet = struct.pack("!BBIII128s",0xAE ,3 , utime, sender, to)+ text2
+        if len(crypt2) != 128:
+            return {"status": "error", "error": "Invalid crypt2_b64"}
+        packet = struct.pack("!BBIII",0xAE ,3 , utime, sender, to)+ crypt2
         print(packet.hex())
         messages_queue.put(packet)
         counters["txt_got"] +=1
         if is_local_user(to):
-            add_to_mail(utime, sender, to, text2)
+            add_to_mail(utime, sender, to, crypt2)
             return {"status": "OK"}
     except (KeyError, TypeError, ValueError,struct.error):
-        return {"status": "error", "error": "Invalid plain2_b64"}
+        return {"status": "error", "error": "Invalid crypt2_b64"}
 
 def user_to_json(user):
     fixed = {}
