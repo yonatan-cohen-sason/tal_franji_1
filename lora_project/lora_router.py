@@ -15,7 +15,7 @@ USERS_FILE = "users.json"
 mail = {}
 mail_lock = threading.Lock()
 MAX_MAIL = 10
-counters = {"new_local_users": 0,"key_publish": 0,"new_packets": 0,"ignores_packet": 0,"new_radio_users": 0, "plain_sent":0, "plain_received":0, "txt_got" : 0,}
+counters = {"new_local_users": 0,"key_publish": 0,"new_packets": 0,"ignores_packet": 0,"new_radio_users": 0, "plain_sent":0, "plain_received":0, "txt_sent" : 0, "txt_recived":0,}
 messages_queue = Queue()
 
 class RouterHandler(BaseHTTPRequestHandler):
@@ -74,7 +74,6 @@ def handle_txt(request):
         packet = struct.pack("!BBIII",0xAE ,3 , utime, sender, to)+ crypt2
         print(packet.hex())
         messages_queue.put(packet)
-        counters["txt_got"] +=1
         if is_local_user(to):
             add_to_mail(utime, sender, to, crypt2,"crypt2_b64")
         return {"status": "OK"}
@@ -260,7 +259,7 @@ def handle_plain_packet(packet):
     
 
 def handle_radio_packet(packet):
-    if len(packet) <2 or packet[0] != 0xAE or (packet[1] != 1 and packet[1] !=5):
+    if len(packet) <2 or packet[0] != 0xAE or (packet[1] != 1 and packet[1] !=5 and packet[1] != 3):
         print("radio: ignoring packet", packet[:6].hex())
         counters["ignores_packet"] +=1
         return
@@ -276,12 +275,11 @@ def handle_txt_packet(packet):
         print("radio: ignoring packet", packet[:6].hex())
         counters["ignores_packet"] +=1
         return
-    ae, kind, utime, sender, to = struct.unpack("!BBIII128s", packet[:14])
+    ae, kind, utime, sender, to = struct.unpack("!BBIII", packet[:14])
     crypt2 = packet[14:]
-    seq, ack_seq, text_len = struct.unpack("BBB", crypt2[:3])
     
     print(f"radio: got text packet from {sender} to {to}")
-    counters["plain_received"] +=1
+    counters["txt_recived"] +=1
     if is_local_user(to):
         add_to_mail(utime, sender, to, crypt2,"crypt2_b64")
 
@@ -324,8 +322,12 @@ def radio_loop():
                 time.sleep(1)
 
             if not messages_queue.empty():
-                modem.write_bytes(messages_queue.get())
-                counters["plain_sent"] +=1
+                message = messages_queue.get()
+                modem.write_bytes(message)
+                if message[1] == 5:
+                    counters["plain_sent"] +=1
+                if message[1] ==3:
+                    counters["txt_sent"] +=1
 
 def main():
     load_users()
