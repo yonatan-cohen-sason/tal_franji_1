@@ -268,6 +268,22 @@ def handle_radio_packet(packet):
         handle_key_publish(packet)
     elif packet[1] ==5:
         handle_plain_packet(packet)
+    elif packet[1] ==3:
+        handle_txt_packet(packet)
+
+def handle_txt_packet(packet):
+    if len(packet) != 142:
+        print("radio: ignoring packet", packet[:6].hex())
+        counters["ignores_packet"] +=1
+        return
+    ae, kind, utime, sender, to = struct.unpack("!BBIII128s", packet[:14])
+    crypt2 = packet[14:]
+    seq, ack_seq, text_len = struct.unpack("BBB", crypt2[:3])
+    
+    print(f"radio: got text packet from {sender} to {to}")
+    counters["plain_received"] +=1
+    if is_local_user(to):
+        add_to_mail(utime, sender, to, crypt2,"crypt2_b64")
 
 
 def load_users():
