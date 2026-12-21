@@ -76,8 +76,8 @@ def handle_txt(request):
         messages_queue.put(packet)
         counters["txt_got"] +=1
         if is_local_user(to):
-            add_to_mail(utime, sender, to, crypt2)
-            return {"status": "OK"}
+            add_to_mail(utime, sender, to, crypt2,"crypt2_b64")
+        return {"status": "OK"}
     except (KeyError, TypeError, ValueError,struct.error):
         return {"status": "error", "error": "Invalid crypt2_b64"}
 
@@ -148,12 +148,12 @@ def handle_alive(request):
     return {"status": "OK", "messages": messages}
 
 
-def add_to_mail(utime, sender, to, plain2):
+def add_to_mail(utime, sender, to, plain2_or_txt2,type):
     message = {
         "utime": utime,
         "sender": sender,
         "to": to,
-        "plain2_b64": base64.b64encode(plain2).decode("utf-8"),
+        type: base64.b64encode(plain2_or_txt2).decode("utf-8"),
     }
     with mail_lock:
         box = mail.setdefault(to, [])
@@ -181,7 +181,7 @@ def handle_plain(request):
         print(packet.hex())
         messages_queue.put(packet)
         if is_local_user(to):
-            add_to_mail(utime, sender, to, plain2)
+            add_to_mail(utime, sender, to, plain2,"plain2_b64")
         return {"status": "OK"}
     except (KeyError, TypeError, ValueError,struct.error):
         return {"status": "error", "error": "Invalid plain2_b64"}
@@ -256,7 +256,7 @@ def handle_plain_packet(packet):
     print(f"radio: got plain packet from {sender} to {to}: {text}")
     counters["plain_received"] +=1
     if is_local_user(to):
-        add_to_mail(utime, sender, to, plain2)
+        add_to_mail(utime, sender, to, plain2,"plain2_b64")
     
 
 def handle_radio_packet(packet):
