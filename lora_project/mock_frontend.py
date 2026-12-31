@@ -101,7 +101,6 @@ def send_plain(sender, to, text):
     if r.json()["status"] != "OK":
         print(f"plain from {sender['nick']} FAILED: {r.json()}")
 
-<<<<<<< HEAD
 
 def send_txt(sender, to, text):
     to_pub = RSA1024.from_public_bytes(base64.b64decode(to["key_b64"]))
