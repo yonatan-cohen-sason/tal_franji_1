@@ -15,9 +15,8 @@ USERS_FILE = "users.json"
 mail = {}
 mail_lock = threading.Lock()
 MAX_MAIL = 10
-counters = {"new_local_users": 0,"key_publish": 0,"new_packets": 0,"ignores_packet": 0,"new_radio_users": 0, "plain_sent":0, "plain_received":0,}
-
-plain_queue = Queue()
+counters = {"new_local_users": 0,"key_publish": 0,"new_packets": 0,"ignores_packet": 0,"new_radio_users": 0, "plain_sent":0, "plain_received":0, "txt_sent" : 0, "txt_recived":0,}
+messages_queue = Queue()
 
 class RouterHandler(BaseHTTPRequestHandler):
 
@@ -52,6 +51,8 @@ class RouterHandler(BaseHTTPRequestHandler):
             response = handle_alive(request)
         elif self.path == "/plain":
             response = handle_plain(request)
+        elif self.path == "/text":
+            response = handle_txt(request)
         else:
             response = {"status": "error"}
 
@@ -61,6 +62,23 @@ class RouterHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(response_data.encode("utf-8"))
 
+def handle_txt(request):
+    try:
+        utime = request.get("utime",int(time.time()))
+        crypt2_b64 = request["crypt2_b64"]
+        crypt2 = base64.b64decode(crypt2_b64, validate=True)
+        sender = request["sender"]
+        to = request["to"]
+        if len(crypt2) != 128:
+            return {"status": "error", "error": "Invalid crypt2_b64"}
+        packet = struct.pack("!BBIII",0xAE ,3 , utime, sender, to)+ crypt2
+        print(packet.hex())
+        messages_queue.put(packet)
+        if is_local_user(to):
+            add_to_mail(utime, sender, to, crypt2,"crypt2_b64")
+        return {"status": "OK"}
+    except (KeyError, TypeError, ValueError,struct.error):
+        return {"status": "error", "error": "Invalid crypt2_b64"}
 
 def user_to_json(user):
     fixed = {}
@@ -129,12 +147,12 @@ def handle_alive(request):
     return {"status": "OK", "messages": messages}
 
 
-def add_to_mail(utime, sender, to, plain2):
+def add_to_mail(utime, sender, to, plain2_or_txt2,type):
     message = {
         "utime": utime,
         "sender": sender,
         "to": to,
-        "plain2_b64": base64.b64encode(plain2).decode("utf-8"),
+        type: base64.b64encode(plain2_or_txt2).decode("utf-8"),
     }
     with mail_lock:
         box = mail.setdefault(to, [])
@@ -160,9 +178,9 @@ def handle_plain(request):
             return {"status": "error", "error": "Invalid plain2_b64"}
         packet = struct.pack("!BBIII",0xAE , 5 , utime, sender, to)+ plain2
         print(packet.hex())
-        plain_queue.put(packet)
+        messages_queue.put(packet)
         if is_local_user(to):
-            add_to_mail(utime, sender, to, plain2)
+            add_to_mail(utime, sender, to, plain2,"plain2_b64")
         return {"status": "OK"}
     except (KeyError, TypeError, ValueError,struct.error):
         return {"status": "error", "error": "Invalid plain2_b64"}
@@ -237,11 +255,11 @@ def handle_plain_packet(packet):
     print(f"radio: got plain packet from {sender} to {to}: {text}")
     counters["plain_received"] +=1
     if is_local_user(to):
-        add_to_mail(utime, sender, to, plain2)
+        add_to_mail(utime, sender, to, plain2,"plain2_b64")
     
 
 def handle_radio_packet(packet):
-    if len(packet) <2 or packet[0] != 0xAE or (packet[1] != 1 and packet[1] !=5):
+    if len(packet) <2 or packet[0] != 0xAE or (packet[1] != 1 and packet[1] !=5 and packet[1] != 3):
         print("radio: ignoring packet", packet[:6].hex())
         counters["ignores_packet"] +=1
         return
@@ -249,6 +267,21 @@ def handle_radio_packet(packet):
         handle_key_publish(packet)
     elif packet[1] ==5:
         handle_plain_packet(packet)
+    elif packet[1] ==3:
+        handle_txt_packet(packet)
+
+def handle_txt_packet(packet):
+    if len(packet) != 142:
+        print("radio: ignoring packet", packet[:6].hex())
+        counters["ignores_packet"] +=1
+        return
+    ae, kind, utime, sender, to = struct.unpack("!BBIII", packet[:14])
+    crypt2 = packet[14:]
+    
+    print(f"radio: got text packet from {sender} to {to}")
+    counters["txt_recived"] +=1
+    if is_local_user(to):
+        add_to_mail(utime, sender, to, crypt2,"crypt2_b64")
 
 
 def load_users():
@@ -288,9 +321,13 @@ def radio_loop():
             else:
                 time.sleep(1)
 
-            if not plain_queue.empty():
-                modem.write_bytes(plain_queue.get())
-                counters["plain_sent"] +=1
+            if not messages_queue.empty():
+                message = messages_queue.get()
+                modem.write_bytes(message)
+                if message[1] == 5:
+                    counters["plain_sent"] +=1
+                if message[1] ==3:
+                    counters["txt_sent"] +=1
 
 def main():
     load_users()

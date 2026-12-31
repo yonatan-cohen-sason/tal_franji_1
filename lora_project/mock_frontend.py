@@ -101,6 +101,7 @@ def send_plain(sender, to, text):
     if r.json()["status"] != "OK":
         print(f"plain from {sender['nick']} FAILED: {r.json()}")
 
+<<<<<<< HEAD
 
 def send_txt(sender, to, text):
     to_pub = RSA1024.from_public_bytes(base64.b64decode(to["key_b64"]))
@@ -126,6 +127,25 @@ def send_txt(sender, to, text):
 def print_users(router_users):
     print(f"--- router knows {len(router_users)} users ---")
     for u in router_users.values():
+=======
+def send_txt(sender,to,text,key_bytes):
+    text_bytes = text.encode("utf-8")
+    encrypt_text = RSA1024.from_public_bytes(key_bytes).encrypt(text_bytes)
+
+
+    header = struct.pack("BBB", 1, 0, len(encrypt_text))
+    crypt2 = header+encrypt_text
+    crypt2_b64 = base64.b64encode(crypt2).decode("utf-8")
+    r = requests.post(ROUTER_URL + "/plain",json={"crypt2_b64": crypt2_b64, "sender": sender, "to": to})
+    if r.json()["status"] != "OK":
+        print(f"plain from {sender} FAILED: {r.json()}")
+
+def print_users():
+    r = requests.get(ROUTER_URL + "/users")
+    users = r.json()["users"]
+    print(f"--- router knows {len(users)} users ---")
+    for u in users:
+>>>>>>> e9f941f943c133b1a126af81131d051e3399dda1
         where = "local" if u["is_local"] else "radio"
         print(f"  {u['key_id']:08x}  {u['nick']:10}  {where}")
 
